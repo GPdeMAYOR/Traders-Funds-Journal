@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GodspowerMC - Trading Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Poppins', sans-serif; background: #0b0b0f; min-height: 100vh; color: white; overflow-y: auto; }
+
+    .logo { font-size: 20px; font-weight: 800; text-align: center; margin: 10px 0; color: #00c6ff; letter-spacing: 2px; font-family: 'Segoe UI', sans-serif; text-shadow: 0 0 10px #00c6ff, 0 0 20px #2575fc; }
+
+    .page { display: none; padding: 20px; animation: fadeIn 0.7s forwards; }
+    .active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+    .title { font-size: 26px; font-weight: 600; text-align: center; margin: 20px 0; }
+
+    .card { background: rgba(255,255,255,0.07); border-radius: 16px; padding: 20px; backdrop-filter: blur(10px); margin-top: 25px; animation: popUp 0.7s forwards; }
+    @keyframes popUp { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+
+    .phase { background: rgba(255,255,255,0.12); padding: 15px; border-radius: 12px; margin: 10px 0; display: flex; justify-content: space-between; align-items: center; }
+    button { padding: 10px 15px; border: none; border-radius: 10px; background: linear-gradient(135deg, #6a11cb, #2575fc); color: white; font-size: 14px; cursor: pointer; transition: transform 0.2s; }
+    button:active { transform: scale(0.95); }
+
+    .nav { position: fixed; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.4); display: flex; justify-content: space-around; padding: 15px 0; backdrop-filter: blur(10px); }
+
+    .progress-container { margin-top: 20px; background: rgba(255,255,255,0.08); border-radius: 20px; height: 22px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00c6ff, #0072ff); transition: width 0.4s ease; }
+
+    .celebrate { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; flex-direction: column; animation: fadeIn 1s forwards; z-index: 20; }
+    .celebrate h1 { font-size: 32px; margin-bottom: 10px; animation: popUp 1s forwards; }
+    .celebrate p { font-size: 18px; opacity: 0.9; margin-bottom: 20px; text-align: center; }
+    canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+
+    .input-container { display: flex; justify-content: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .input-container input { padding: 8px 12px; border-radius: 8px; border: none; width: 100px; text-align: center; }
+    .time-frame { text-align: center; margin-top: 15px; font-size: 16px; color: #ccc; }
+
+    #phases { max-height: 60vh; overflow-y: auto; padding-right: 5px; }
+  </style>
+</head>
+<body>
+
+  <div class="logo">GodspowerMC</div>
+
+  <div class="celebrate" id="celebrate">
+    <canvas id="confettiCanvas"></canvas>
+    <h1>🎉 SUCCESSFUL! 🎉</h1>
+    <p id="celebrateMsg">You completed all phases. You're a disciplined trader.</p>
+    <button onclick="resetJourney()" style="background:#ff4b2b; padding:12px 20px; font-size:15px; border-radius:12px;">Reset Journey</button>
+  </div>
+
+  <div class="page active" id="homePage">
+    <h1 class="title">✨ Trading Journey</h1>
+    <div class="card">
+      <div class="input-container">
+        <input type="number" id="capital" placeholder="Start Capital" value="65">
+        <input type="number" id="goal" placeholder="Goal" value="300">
+        <button onclick="generatePhases()">Generate Phases</button>
+      </div>
+      <div class="time-frame">
+        Time Frame: <input type="date" id="startDate" value="2025-11-18"> → <input type="date" id="endDate" value="2025-12-31">
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="dashboardPage">
+    <h1 class="title">📊 Dashboard</h1>
+    <div class="card">
+      <h3>Your Progress</h3>
+      <div class="progress-container">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+    <div id="phases"></div>
+    <div class="time-frame" id="displayTimeFrame"></div>
+  </div>
+
+  <div class="nav">
+    <button onclick="goTo('homePage')">Home</button>
+    <button onclick="goTo('dashboardPage')">Dashboard</button>
+  </div>
+
+<script>
+  let phases = [];
+
+  function goTo(pageId) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.getElementById(pageId).classList.add('active'); }
+
+  function formatDateDDMMYYYY(dateStr) {
+    const d = new Date(dateStr);
+    const day = String(d.getDate()).padStart(2,'0');
+    const month = String(d.getMonth()+1).padStart(2,'0');
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  }
+
+  function generatePhases() {
+    const start = parseFloat(document.getElementById('capital').value);
+    const goal = parseFloat(document.getElementById('goal').value);
+    const startDate = formatDateDDMMYYYY(document.getElementById('startDate').value);
+    const endDate = formatDateDDMMYYYY(document.getElementById('endDate').value);
+
+    phases = [];
+    let last = start;
+    while(last < goal) {
+      let nextPhase = last + 0.04 * (goal - start);
+      if(nextPhase > goal) nextPhase = goal;
+      phases.push({label: `$${last.toFixed(2)} → $${nextPhase.toFixed(2)}`, done: false});
+      last = nextPhase;
+    }
+    localStorage.setItem('phases', JSON.stringify(phases));
+    renderPhases();
+    document.getElementById('displayTimeFrame').innerText = `Time Frame: ${startDate} → ${endDate}`;
+    goTo('dashboardPage');
+  }
+
+  function renderPhases() {
+    const container = document.getElementById('phases');
+    container.innerHTML = '';
+    phases.forEach((p, i) => {
+      container.innerHTML += `<div class="phase"><span>${p.label}</span><button onclick="toggle(${i})">${p.done ? 'Completed' : 'Mark Done'}</button></div>`;
+    });
+    updateProgress();
+  }
+
+  function toggle(i) { phases[i].done = !phases[i].done; renderPhases(); }
+
+  function updateProgress() {
+    const doneCount = phases.filter(p => p.done).length;
+    const total = phases.length;
+    const percent = (doneCount / total) * 100;
+    document.getElementById('progressFill').style.width = percent + '%';
+
+    const celebrate = document.getElementById('celebrate');
+    if (doneCount === total && total > 0) {
+      const startDate = formatDateDDMMYYYY(document.getElementById('startDate').value);
+      const endDate = formatDateDDMMYYYY(document.getElementById('endDate').value);
+      document.getElementById('celebrateMsg').innerText = `Well done! You completed all phases from $${document.getElementById('capital').value} to $${document.getElementById('goal').value} for the period ${startDate} → ${endDate}. You're a disciplined trader.`;
+      celebrate.style.display = 'flex'; startConfetti();
+    } else { celebrate.style.display = 'none'; stopConfetti(); }
+  }
+
+  function resetJourney() {
+    phases.forEach(p => p.done = false);
+    renderPhases();
+    document.getElementById('celebrate').style.display = 'none';
+  }
+
+  let confettiInterval;
+  function startConfetti() {
+    const canvas = document.getElementById('confettiCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    const confetti = [];
+    for(let i=0;i<150;i++){ confetti.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, r:Math.random()*6+4, d:Math.random()*50, color:`hsl(${Math.random()*360},100%,50%)`}); }
+    confettiInterval = setInterval(()=>{
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      confetti.forEach(c=>{
+        ctx.beginPath(); ctx.arc(c.x,c.y,c.r,0,2*Math.PI); ctx.fillStyle=c.color; ctx.fill();
+        c.y += 2 + Math.random()*3; c.x += Math.sin(c.d) * 2;
+        if(c.y>canvas.height){ c.y=0; c.x=Math.random()*canvas.width; }
+      });
+    }, 20);
+  }
+  function stopConfetti(){ clearInterval(confettiInterval); const canvas = document.getElementById('confettiCanvas'); canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height); }
+</script>
+</body>
+</html>
